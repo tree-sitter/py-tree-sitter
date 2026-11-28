@@ -64,7 +64,7 @@ setup(
                 ("_DEFAULT_SOURCE", None),
                 ("PY_SSIZE_T_CLEAN", None),
                 ("TREE_SITTER_HIDE_SYMBOLS", None),
-                ("PY_TS_VERSION", version),
+                ("TS_PYTS_VERSION", version),
             ],
         )
     ],
