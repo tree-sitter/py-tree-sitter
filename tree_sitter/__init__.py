@@ -20,6 +20,7 @@ from ._binding import (
     __version__,
 )
 
+LogType.__module__ = "tree_sitter"
 LogType.__doc__ = "The type of a log message."
 
 
