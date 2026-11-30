@@ -83,8 +83,6 @@ static int module_clear(PyObject *self) {
 }
 
 static void module_free(void *self) {
-    ModuleState *state = PyModule_GetState((PyObject *)self);
-    ts_tree_cursor_delete(&state->default_cursor);
     (void)module_clear((PyObject *)self);
 }
 
