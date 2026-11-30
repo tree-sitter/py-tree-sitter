@@ -1,3 +1,6 @@
+from concurrent.futures import ThreadPoolExecutor
+from os import cpu_count
+from threading import Barrier
 from typing import cast
 from unittest import TestCase
 
@@ -309,6 +312,24 @@ class TestNode(TestCase):
         self.assertEqual(statement_node, fn_node.child(4))
         self.assertEqual(statement_node.type, "block")
         self.assertEqual(statement_node.is_named, True)
+
+    def test_children_in_parallel(self):
+        num_threads = min(3, cpu_count() or 1) * 2
+        counts = [64 if tid % 2 == 0 else 2 for tid in range(num_threads)]
+        trees = [Parser(self.python).parse(b"x = 1\n" * n) for n in counts]
+        barrier = Barrier(num_threads)
+
+        def worker(tree, expected):
+            barrier.wait(timeout=30)
+            for _ in range(200):
+                root = tree.root_node
+                self.assertEqual(len(root.children), expected)
+                left = root.children[0].children[0].children_by_field_name("left")
+                self.assertEqual([n.type for n in left], ["identifier"])
+
+        with ThreadPoolExecutor(num_threads) as pool:
+            for future in [pool.submit(worker, t, n) for t, n in zip(trees, counts)]:
+                future.result()
 
     def test_is_extra(self):
         parser = Parser(self.javascript)
