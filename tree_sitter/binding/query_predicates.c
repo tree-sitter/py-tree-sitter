@@ -94,7 +94,7 @@ static inline bool satisfies_anyof(ModuleState *state, QueryPredicateAnyOf *pred
                 Py_DECREF(text1);
                 goto cleanup;
             }
-            if (PREDICATE_CMP(text1, text2, predicate) == 1) {
+            if (PyObject_RichCompareBool(text1, text2, Py_EQ) == 1) {
                 found_match = true;
                 break;
             }
@@ -102,7 +102,7 @@ static inline bool satisfies_anyof(ModuleState *state, QueryPredicateAnyOf *pred
 
         Py_DECREF(text1);
 
-        if (!found_match) {
+        if (found_match != predicate->is_positive) {
             Py_DECREF(nodes);
             return false;
         }
