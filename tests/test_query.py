@@ -246,6 +246,38 @@ class TestQuery(TestCase):
         self.assertEqual(captures2[0][0], "function-name")
         self.assertEqual(captures2[0][1][0].text, b"fun2")
 
+    def test_text_predicates_any_of(self):
+        parser = Parser(self.python)
+        root_node = parser.parse(b"a\nb\nc\n").root_node
+
+        def captured(predicate):
+            query = Query(self.python, f"((identifier) @name {predicate})")
+            captures = QueryCursor(query).captures(root_node)
+            return format_capture(captures.get("name", []))
+
+        self.assertListEqual(captured('(#any-of? @name "a")'), ["a"])
+        self.assertListEqual(captured('(#any-of? @name "a" "b")'), ["a", "b"])
+        self.assertListEqual(captured('(#any-of? @name "x" "y")'), [])
+
+        self.assertListEqual(captured('(#not-any-of? @name "a")'), ["b", "c"])
+        self.assertListEqual(captured('(#not-any-of? @name "a" "b")'), ["c"])
+        self.assertListEqual(captured('(#not-any-of? @name "a" "b" "c")'), [])
+        self.assertListEqual(captured('(#not-any-of? @name "x" "y")'), ["a", "b", "c"])
+
+    def test_text_predicates_any_of_with_quantified_capture(self):
+        parser = Parser(self.python)
+        root_node = parser.parse(b"[a, b]\n[a, c]\n[c, d]\n").root_node
+
+        def matched(predicate):
+            pattern = '(list . (identifier) @name ("," (identifier) @name)* . "]")'
+            query = Query(self.python, f"({pattern} {predicate})")
+            matches = QueryCursor(query).matches(root_node)
+            return [format_capture(captures["name"]) for _, captures in matches]
+
+        # the predicate has to hold for every captured node
+        self.assertListEqual(matched('(#any-of? @name "a" "b")'), [["a", "b"]])
+        self.assertListEqual(matched('(#not-any-of? @name "a" "b")'), [["c", "d"]])
+
     def test_text_predicates_with_callback(self):
         parser = Parser(self.javascript)
         source = b"""
