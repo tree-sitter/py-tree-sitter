@@ -191,17 +191,22 @@ static inline bool satisfies_match(ModuleState *state, QueryPredicateMatch *pred
     if (nodes == NULL) {
         return false;
     }
-    PyObject *text, *search_result;
+    PyObject *text, *text_str, *search_result;
     int result = 1;
     for (size_t i = 0, l = (size_t)PyList_Size(nodes); i < l; ++i) {
         text = node_get_text((Node *)PyList_GetItem(nodes, i), NULL);
         if (text == NULL) {
             goto cleanup;
         }
-        search_result =
-            PyObject_CallMethod(predicate->pattern, "search", "s", PyBytes_AsString(text));
-        result = (search_result != NULL && search_result != Py_None) == predicate->is_positive;
+        // The text can contain null bytes, and it might not be valid UTF-8
+        text_str = PyUnicode_DecodeUTF8(PyBytes_AsString(text), PyBytes_Size(text), "replace");
         Py_DECREF(text);
+        if (text_str == NULL) {
+            goto cleanup;
+        }
+        search_result = PyObject_CallMethod(predicate->pattern, "search", "O", text_str);
+        result = (search_result != NULL && search_result != Py_None) == predicate->is_positive;
+        Py_DECREF(text_str);
         Py_XDECREF(search_result);
         PREDICATE_BREAK(predicate, result);
     }

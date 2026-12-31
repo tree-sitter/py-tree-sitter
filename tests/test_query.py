@@ -246,6 +246,26 @@ class TestQuery(TestCase):
         self.assertEqual(captures2[0][0], "function-name")
         self.assertEqual(captures2[0][1][0].text, b"fun2")
 
+    def test_text_predicates_match_invalid_utf8(self):
+        parser = Parser(self.python)
+        root_node = parser.parse(b"# caf\xe9 b\n# caf\xc3\xa9 b\n# c\n").root_node
+
+        def captured(predicate):
+            query = Query(self.python, f"((comment) @text {predicate})")
+            captures = QueryCursor(query).captures(root_node)
+            return [node.text for node in captures.get("text", [])]
+
+        with_b = [b"# caf\xe9 b", b"# caf\xc3\xa9 b"]
+        self.assertListEqual(captured('(#match? @text "b$")'), with_b)
+        self.assertListEqual(captured('(#not-match? @text "b$")'), [b"# c"])
+        self.assertListEqual(captured('(#match? @text "caf\u00e9")'), with_b[1:])
+
+    def test_text_predicates_match_after_null(self):
+        parser = Parser(self.python)
+        root_node = parser.parse(b"a\0\nb").root_node
+        query = Query(self.python, '((module) @text (#match? @text "b$"))')
+        self.assertEqual(len(QueryCursor(query).matches(root_node)), 1)
+
     def test_text_predicates_with_callback(self):
         parser = Parser(self.javascript)
         source = b"""
